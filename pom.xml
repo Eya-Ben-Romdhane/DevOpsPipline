@@ -16,6 +16,12 @@
 	<properties>
 		<java.version>21</java.version>
 		<maven-jar-plugin.version>3.4.1</maven-jar-plugin.version>
+
+		<!-- Configuration Trivy (modifiable en ligne de commande : -Dtrivy.severity=CRITICAL) -->
+		<trivy.severity>HIGH,CRITICAL</trivy.severity>
+		<trivy.exitCode>1</trivy.exitCode>
+		<trivy.scanners>vuln,secret,misconfig</trivy.scanners>
+		<trivy.reportFile>${project.build.directory}/trivy-report.txt</trivy.reportFile>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -53,11 +59,6 @@
 		<dependency>
 			<groupId>org.mockito</groupId>
 			<artifactId>mockito-core</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-test</artifactId>
-			<scope>test</scope>
 		</dependency>
 
 	</dependencies>
@@ -125,5 +126,82 @@
 
 		</plugins>
 	</build>
+
+	<profiles>
+		<!-- Scan de sécurité Trivy : mvn verify -Ptrivy -->
+		<profile>
+			<id>trivy</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>exec-maven-plugin</artifactId>
+						<version>3.5.0</version>
+						<executions>
+
+							<!-- 1) Scan du projet (dépendances, secrets, misconfig) : affichage console -->
+							<execution>
+								<id>trivy-fs-console</id>
+								<phase>verify</phase>
+								<goals>
+									<goal>exec</goal>
+								</goals>
+								<configuration>
+									<executable>trivy</executable>
+									<workingDirectory>${project.basedir}</workingDirectory>
+									<arguments>
+										<argument>fs</argument>
+										<argument>--scanners</argument>
+										<argument>${trivy.scanners}</argument>
+										<argument>--severity</argument>
+										<argument>${trivy.severity}</argument>
+										<argument>--ignore-unfixed</argument>
+										<argument>--skip-dirs</argument>
+										<argument>target</argument>
+										<argument>--exit-code</argument>
+										<argument>${trivy.exitCode}</argument>
+										<argument>--format</argument>
+										<argument>table</argument>
+										<argument>.</argument>
+									</arguments>
+								</configuration>
+							</execution>
+
+							<!-- 2) Même scan, rapport sauvegardé dans target/trivy-report.txt (ne fait pas échouer le build) -->
+							<execution>
+								<id>trivy-fs-report</id>
+								<phase>verify</phase>
+								<goals>
+									<goal>exec</goal>
+								</goals>
+								<configuration>
+									<executable>trivy</executable>
+									<workingDirectory>${project.basedir}</workingDirectory>
+									<arguments>
+										<argument>fs</argument>
+										<argument>--scanners</argument>
+										<argument>${trivy.scanners}</argument>
+										<argument>--severity</argument>
+										<argument>${trivy.severity}</argument>
+										<argument>--ignore-unfixed</argument>
+										<argument>--skip-dirs</argument>
+										<argument>target</argument>
+										<argument>--exit-code</argument>
+										<argument>0</argument>
+										<argument>--format</argument>
+										<argument>table</argument>
+										<argument>--output</argument>
+										<argument>${trivy.reportFile}</argument>
+										<argument>.</argument>
+									</arguments>
+								</configuration>
+							</execution>
+
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 </project>
